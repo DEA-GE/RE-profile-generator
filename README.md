@@ -70,6 +70,23 @@ output. With a ratio, atlite clips each grid cell at its inverter capacity
 before aggregation and returns profiles per unit of AC capacity. This setting
 applies only to the atlite workflow, not Renewables.ninja.
 
+For per-region solar settings in atlite, set `tracking: tracking` to read the
+`tracking` column. A fixed mode (`horizontal`, `tilted_horizontal`, `vertical`,
+or `dual`) applies to all regions; `null` or `fixed` means no tracking. In the
+column, `null` also means fixed. For fixed panel orientation, for example:
+
+```yaml
+orientation:
+    slope: slope
+    azimuth: 180
+```
+
+Here `slope` reads the `slope` shapes column while the numeric azimuth applies
+to all regions; use `azimuth: azimuth` to read the `azimuth` column. Both
+angles are in degrees and azimuth is clockwise from north. Alternatively,
+keep `orientation: latitude_optimal`. Missing columns or invalid values are
+errors. These per-region settings apply only to atlite.
+
 
 ### Data via REninja
 
@@ -87,7 +104,12 @@ Results are written to `output/`. The atlite workflow writes one CSV per enabled
 technology (`<technology>_<period>_<region>.csv`, period as in the cutout name) and a text file recording the
 technology configuration and source files. Wind technology CSVs include
 `uncorrected` or `corrected` after the technology name, according to
-`technologies.wind_speed_variable`. Solar CSVs include the configured tracking mode in the filename.
+`technologies.wind_speed_variable`. Atlite solar CSVs have a third header row
+with tracking mode and DC/AC ratio for each region, for example `fixed (1.2)`.
+The ratio is `null` when not configured. The fourth row gives the configured
+orientation, for example `slope 35.0 azim 180.0` or `latitude_optimal`. For
+trackers, these are the orientation inputs, not time-varying panel angles.
+Renewables.ninja solar filenames continue to include the tracking mode.
 
 ## Notes
 

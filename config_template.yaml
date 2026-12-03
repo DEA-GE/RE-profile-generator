@@ -75,10 +75,10 @@ technologies:
             method: pv
             panel: CSi
             dc_ac_ratio: dc_ac_ratio # [optional] positive number for all regions, or shapes column name; null uses atlite's DC-normalized output
-            orientation: latitude_optimal
-            #    slope: 35.0
-            #    azimuth: 180.0
-            tracking: null # [optional] atlite: [horizontal/tilted_horizontal/vertical/dual], REninja: [1/2] --> [1-axis(azimuth)/2-axis(tilt&azimuth)]
+            orientation: latitude_optimal # or use the fixed orientation mapping below
+            #     slope: slope # number, or "slope" to read the shapes column
+            #     azimuth: azimuth # number, or "azimuth" to read the shapes column
+            tracking: null # atlite: null/fixed/horizontal/tilted_horizontal/vertical/dual, or "tracking" for the shapes column; REninja: 1/2
         correction_factor: 1.0
         clip_p_max_pu: 0.01
 

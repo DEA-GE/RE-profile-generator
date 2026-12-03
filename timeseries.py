@@ -197,7 +197,7 @@ for tech_name in enabled_techs:
     func = getattr(cutout, method)
     base_resource["show_progress"] = show_progress
 
-    # Build runs: (turbine/panel name, regions to compute, hub height or DC/AC ratio)
+    # Build runs: (turbine/panel name, regions to compute, technology-specific settings)
     if turbine_column:
         if turbine_column not in shapes.columns:
             raise KeyError(f"turbine_column_name '{turbine_column}' not found in shapes file")
@@ -214,8 +214,9 @@ for tech_name in enabled_techs:
     elif tech_name == "windspeeds":
         runs = [(None, None, None)]
     elif method == "pv":
-        runs = build_solar_ratio_runs(
-            base_resource.get("panel"), shapes, base_resource.pop("dc_ac_ratio", None)
+        runs = build_solar_runs(
+            base_resource.get("panel"), shapes, base_resource.pop("dc_ac_ratio", None),
+            base_resource.get("tracking"), base_resource["orientation"],
         )
     else:
         runs = [(base_resource.get("turbine"), None, None)]
@@ -230,8 +231,11 @@ for tech_name in enabled_techs:
             resource["turbine"] = item_name
         elif method == "pv":
             resource["panel"] = item_name
-            if run_override is not None:
-                resource["dc_ac_ratio"] = run_override
+            resource["tracking"] = run_override["tracking"]
+            orientation = run_override["orientation"]
+            resource["orientation"] = orientation.copy() if isinstance(orientation, dict) else orientation
+            if run_override["dc_ac_ratio"] is not None:
+                resource["dc_ac_ratio"] = run_override["dc_ac_ratio"]
 
         # Load custom or atlite turbine/panel files
         if resource.get("turbine") is not None:
@@ -284,9 +288,25 @@ for tech_name in enabled_techs:
         if CONFIG["timeseries"].get("week52"):
             df = to_52_weeks(df)
 
-        # second header row: turbine/panel name, or "windspeeds"
+        # Header rows identify the region and its turbine/panel.
         second_row = "windspeeds" if tech_name == "windspeeds" else str(item_name)
-        df.columns = pd.MultiIndex.from_product([df.columns, [second_row]])
+        if method == "pv":
+            tracking = run_override["tracking"]
+            tracking_label = "fixed" if tracking is None else str(tracking)
+            ratio = run_override["dc_ac_ratio"]
+            ratio_label = "null" if ratio is None else str(ratio)
+            orientation = run_override["orientation"]
+            if isinstance(orientation, dict) and orientation.get("name", "constant") == "constant":
+                orientation_label = f"slope {orientation['slope']} azim {orientation['azimuth']}"
+            elif isinstance(orientation, dict):
+                orientation_label = str(orientation["name"])
+            else:
+                orientation_label = str(orientation)
+            df.columns = pd.MultiIndex.from_product(
+                [df.columns, [second_row], [f"{tracking_label} (dc_ac {ratio_label})"], [orientation_label]]
+            )
+        else:
+            df.columns = pd.MultiIndex.from_product([df.columns, [second_row]])
         frames.append(df)
 
     # one file per technology and year; columns ordered like the shapes file
@@ -311,10 +331,6 @@ for tech_name in enabled_techs:
         )
         if base_resource.get("smooth", False):
             filename_tech_name = f"{filename_tech_name}_smoothed"
-    elif method == "pv":
-        tracking = base_resource.get("tracking")
-        filename_tech_name = f"{tech_name}_{'fixed' if tracking is None else tracking}"
-
     out_file = os.path.join(
         output_dir, f"{filename_tech_name}_{period}_{study_region_name}.csv"
     )

@@ -335,8 +335,10 @@ def to_52_weeks(df, weeks=52):
         logging.info(f"    Filled {missing} trailing steps from the start of the series")
     return out
 
-def build_solar_ratio_runs(panel, shapes, dc_ac_ratio):
-    """Group solar regions by their DC/AC ratio for separate atlite runs."""
+def build_solar_runs(panel, shapes, dc_ac_ratio, tracking, orientation):
+    """Group solar regions by the settings passed to atlite."""
+    tracking_modes = {"horizontal", "tilted_horizontal", "vertical", "dual"}
+
     def validate_ratio(value, location):
         if isinstance(value, (bool, np.bool_)):
             raise ValueError(f"{location} must be a positive finite number")
@@ -348,18 +350,72 @@ def build_solar_ratio_runs(panel, shapes, dc_ac_ratio):
             raise ValueError(f"{location} must be a positive finite number")
         return ratio
 
-    if dc_ac_ratio is None:
-        return [(panel, None, None)]
-    if not isinstance(dc_ac_ratio, str):
-        return [(panel, None, validate_ratio(dc_ac_ratio, "dc_ac_ratio"))]
-    if dc_ac_ratio not in shapes.columns:
-        raise KeyError(f"dc_ac_ratio column '{dc_ac_ratio}' not found in shapes file")
+    def shape_value(region, column):
+        if column not in shapes.columns:
+            raise KeyError(f"Column '{column}' not found in shapes file")
+        return shapes.at[region, column]
 
-    grouped_regions = {}
-    for region, value in shapes[dc_ac_ratio].items():
-        ratio = validate_ratio(value, f"dc_ac_ratio for region '{region}'")
-        grouped_regions.setdefault(ratio, []).append(region)
-    return [(panel, regions, ratio) for ratio, regions in grouped_regions.items()]
+    def resolve_tracking(region):
+        value = shape_value(region, "tracking") if tracking == "tracking" else tracking
+        if value is None or (pd.api.types.is_scalar(value) and pd.isna(value)):
+            return None
+        if isinstance(value, str) and value == "fixed":
+            return None
+        if not isinstance(value, str) or value not in tracking_modes:
+            raise ValueError(f"Invalid tracking value {value!r} for region '{region}'")
+        return value
+
+    def resolve_orientation(region):
+        if not isinstance(orientation, dict):
+            return orientation
+        resolved = orientation.copy()
+        for field in ("slope", "azimuth"):
+            if field not in resolved:
+                continue
+            value = resolved[field]
+            if isinstance(value, str) and value == field:
+                value = shape_value(region, field)
+            if isinstance(value, (bool, np.bool_)):
+                raise ValueError(f"Invalid {field} value {value!r} for region '{region}'")
+            try:
+                value = float(value)
+            except (TypeError, ValueError):
+                raise ValueError(f"Invalid {field} value {value!r} for region '{region}'") from None
+            if not np.isfinite(value):
+                raise ValueError(f"Invalid {field} value {value!r} for region '{region}'")
+            resolved[field] = value
+        if resolved.get("name", "constant") == "constant":
+            for field in ("slope", "azimuth"):
+                if field not in resolved:
+                    raise ValueError(f"Constant orientation requires '{field}'")
+        return resolved
+
+    if dc_ac_ratio is None:
+        ratio_groups = {None: list(shapes.index)}
+    elif not isinstance(dc_ac_ratio, str):
+        ratio_groups = {validate_ratio(dc_ac_ratio, "dc_ac_ratio"): list(shapes.index)}
+    else:
+        if dc_ac_ratio not in shapes.columns:
+            raise KeyError(f"dc_ac_ratio column '{dc_ac_ratio}' not found in shapes file")
+        ratio_groups = {}
+        for region, value in shapes[dc_ac_ratio].items():
+            ratio = validate_ratio(value, f"dc_ac_ratio for region '{region}'")
+            ratio_groups.setdefault(ratio, []).append(region)
+
+    runs = []
+    for ratio, regions in ratio_groups.items():
+        grouped_regions = {}
+        for region in regions:
+            mode = resolve_tracking(region)
+            direction = resolve_orientation(region)
+            direction_key = tuple(sorted(direction.items())) if isinstance(direction, dict) else direction
+            grouped_regions.setdefault((mode, direction_key), []).append(region)
+        for (mode, direction_key), group in grouped_regions.items():
+            direction = dict(direction_key) if isinstance(direction_key, tuple) else direction_key
+            runs.append((panel, group, {
+                "dc_ac_ratio": ratio, "tracking": mode, "orientation": direction,
+            }))
+    return runs
 
 def split_runs_by_hub_height(runs, shapes, column):
     """Split (name, regions, hub_height) runs into one run per hub height; empty cells give None (turbine default)."""
