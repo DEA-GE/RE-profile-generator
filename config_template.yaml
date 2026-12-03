@@ -74,6 +74,7 @@ technologies:
         resource:
             method: pv
             panel: CSi
+            dc_ac_ratio: dc_ac_ratio # [optional] positive number for all regions, or shapes column name; null uses atlite's DC-normalized output
             orientation: latitude_optimal
             #    slope: 35.0
             #    azimuth: 180.0

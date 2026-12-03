@@ -62,6 +62,14 @@ under `cutouts/`, it is downloaded first. Profiles are then computed from that
 cutout and the configured shape file. An existing cutout is reused as is, so
 delete it if you change the study area or `cutout_features`.
 
+For solar, `technologies.solar.resource.dc_ac_ratio` can be a positive number
+applied to every region, or the name of a shapes-file column containing a
+positive numeric ratio for each region. Missing or invalid column values are
+errors. Set it to `null` or omit it to retain atlite's default DC-normalized
+output. With a ratio, atlite clips each grid cell at its inverter capacity
+before aggregation and returns profiles per unit of AC capacity. This setting
+applies only to the atlite workflow, not Renewables.ninja.
+
 
 ### Data via REninja
 

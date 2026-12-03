@@ -335,6 +335,32 @@ def to_52_weeks(df, weeks=52):
         logging.info(f"    Filled {missing} trailing steps from the start of the series")
     return out
 
+def build_solar_ratio_runs(panel, shapes, dc_ac_ratio):
+    """Group solar regions by their DC/AC ratio for separate atlite runs."""
+    def validate_ratio(value, location):
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError(f"{location} must be a positive finite number")
+        try:
+            ratio = float(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"{location} must be a positive finite number") from None
+        if not np.isfinite(ratio) or ratio <= 0:
+            raise ValueError(f"{location} must be a positive finite number")
+        return ratio
+
+    if dc_ac_ratio is None:
+        return [(panel, None, None)]
+    if not isinstance(dc_ac_ratio, str):
+        return [(panel, None, validate_ratio(dc_ac_ratio, "dc_ac_ratio"))]
+    if dc_ac_ratio not in shapes.columns:
+        raise KeyError(f"dc_ac_ratio column '{dc_ac_ratio}' not found in shapes file")
+
+    grouped_regions = {}
+    for region, value in shapes[dc_ac_ratio].items():
+        ratio = validate_ratio(value, f"dc_ac_ratio for region '{region}'")
+        grouped_regions.setdefault(ratio, []).append(region)
+    return [(panel, regions, ratio) for ratio, regions in grouped_regions.items()]
+
 def split_runs_by_hub_height(runs, shapes, column):
     """Split (name, regions, hub_height) runs into one run per hub height; empty cells give None (turbine default)."""
     height_runs = []

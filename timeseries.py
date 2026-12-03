@@ -197,7 +197,7 @@ for tech_name in enabled_techs:
     func = getattr(cutout, method)
     base_resource["show_progress"] = show_progress
 
-    # Build runs: (turbine/panel name, regions to compute, optional hub height)
+    # Build runs: (turbine/panel name, regions to compute, hub height or DC/AC ratio)
     if turbine_column:
         if turbine_column not in shapes.columns:
             raise KeyError(f"turbine_column_name '{turbine_column}' not found in shapes file")
@@ -214,7 +214,9 @@ for tech_name in enabled_techs:
     elif tech_name == "windspeeds":
         runs = [(None, None, None)]
     elif method == "pv":
-        runs = [(base_resource.get("panel"), None, None)]
+        runs = build_solar_ratio_runs(
+            base_resource.get("panel"), shapes, base_resource.pop("dc_ac_ratio", None)
+        )
     else:
         runs = [(base_resource.get("turbine"), None, None)]
 
@@ -222,12 +224,14 @@ for tech_name in enabled_techs:
         runs = split_runs_by_hub_height(runs, shapes, hubheight_column)
 
     frames = []
-    for item_name, run_regions, hub_height_override in runs:
+    for item_name, run_regions, run_override in runs:
         resource = base_resource.copy()
         if method == "wind" and tech_name != "windspeeds":
             resource["turbine"] = item_name
         elif method == "pv":
             resource["panel"] = item_name
+            if run_override is not None:
+                resource["dc_ac_ratio"] = run_override
 
         # Load custom or atlite turbine/panel files
         if resource.get("turbine") is not None:
@@ -236,8 +240,8 @@ for tech_name in enabled_techs:
                 dirname,
                 default_hub_height=CONFIG.get("ninja", {}).get("height", 100),
             )
-            if hub_height_override is not None:
-                resource["turbine"] = {**get_windturbineconfig(resource["turbine"]), "hub_height": hub_height_override}
+            if run_override is not None:
+                resource["turbine"] = {**get_windturbineconfig(resource["turbine"]), "hub_height": run_override}
         if resource.get("panel") is not None:
             resource["panel"] = load_turbine_or_panel(resource["panel"], dirname)
 
