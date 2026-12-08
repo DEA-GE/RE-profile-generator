@@ -21,7 +21,7 @@ To access the weather data you need have access to the data providers via APIs:
 - [Renewables.ninja](https://www.renewables.ninja/): create an account on renewables.ninja, go to your profile and copy the API Token. Create `REninjaAPI.yaml` in
 the repository root and paste your API token in the structure: `token: YOUR_RENEWABLES_NINJA_TOKEN`
 
-Copy `config_template.yaml` and rename the copy to **`config.yaml`**. You can now immediately run an example for 2 hypothetical windfarms in DK using the default settings.
+Copy `config_template.yaml` and rename the copy to **`config.yaml`**. You can now immediately run an example for 2 hypothetical windfarms in Denmark using the default settings.
 
 
 ## Run
